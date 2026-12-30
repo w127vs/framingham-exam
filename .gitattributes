@@ -1,0 +1,2 @@
+# 原始資料不做任何換行字元轉換
+data/framingham.csv -text

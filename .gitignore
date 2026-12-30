@@ -1,0 +1,23 @@
+# 機密設定
+.env
+.env.*
+
+# Python 快取
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# 暫存檔
+*.tmp
+*.temp
+*.bak
+*.swp
+*~
+~$*
+
+# 系統檔
+.DS_Store
+Thumbs.db
+
+# Claude Code 個人設定
+.claude/settings.local.json
