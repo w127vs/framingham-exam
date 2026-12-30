@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Framingham 描述性統計與資料檢視</title>
+<style>
+:root{color-scheme:light;--bg:#fff;--fg:#191919;--sub:#666;--line:#ddd;--s1:#257de0;--s2:#f47230}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#191919;--fg:#efefef;--sub:#9c9c9c;--line:#3a3a3a;--s1:#338ced;--s2:#e76624}}
+body{margin:0 auto;max-width:1080px;padding:20px;background:var(--bg);color:var(--fg);font:15px/1.6 system-ui,"Microsoft JhengHei",sans-serif}
+h1{font-size:22px}h2{font-size:18px;margin-top:32px;border-bottom:1px solid var(--line)}
+.sub{color:var(--sub);font-size:13px;overflow-wrap:anywhere}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--line);padding:4px 8px;text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th button{all:unset;cursor:pointer;font-weight:600}th button:focus-visible{outline:2px solid var(--s1)}
+.controls{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin:8px 0}
+select,input,button{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:2px 6px}
+input[type=number]{width:6em}
+.key{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px}
+svg{width:100%;height:auto;display:block}svg text{fill:var(--sub);font-size:12px}
+#tip{position:fixed;display:none;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:4px 8px;font-size:13px;box-shadow:0 2px 8px #0004;white-space:pre}
+.rows{max-height:220px;overflow:auto}
+tr.hit{cursor:pointer}
+</style>
+</head>
+<body>
+<h1>Framingham Heart Study：描述性統計與資料檢視</h1>
+<div class="sub" id="meta"></div>
+
+<h2>1. 各欄摘要統計</h2>
+<p class="sub">點欄位標題可排序。二元欄位的平均數即為「1」的比例。遺漏值不納入統計。</p>
+<div class="scroll"><table id="summary"></table></div>
+
+<h2>2. 遺漏值</h2>
+<p id="missText"></p>
+<div id="missChart"></div>
+
+<h2>3. 依 TenYearCHD 分組的分布</h2>
+<div class="controls">
+  <label>欄位 <select id="var"></select></label>
+  <label id="binBox">分箱數 <input type="range" id="bins" min="5" max="40" value="20"> <span id="binN"></span></label>
+  <label>縱軸 <select id="unit"><option value="pct">組內百分比</option><option value="n">筆數</option></select></label>
+</div>
+<div><span class="key" style="background:var(--s1)"></span><span id="k0"></span>　<span class="key" style="background:var(--s2)"></span><span id="k1"></span></div>
+<div id="distChart"></div>
+<p class="sub" id="distNote"></p>
+<details><summary>以表格檢視此圖數值</summary><div class="scroll"><table id="distTable"></table></div></details>
+
+<h2>4. 超出合理範圍的數值</h2>
+<p class="sub">上下限是本分析自行設定的查核門檻（定義檔沒有提供範圍），超出不代表一定是錯誤。修改門檻後筆數即時更新；點一列可查看資料。</p>
+<button id="reset">還原預設門檻</button>
+<div class="scroll"><table id="range"></table></div>
+<div id="rangeRows" class="rows scroll"></div>
+
+<h2>5. 欄位之間的矛盾與需查核項目</h2>
+<p class="sub">點一列可查看資料。列號為資料列序號（不含標題列，從 1 起算）。</p>
+<div class="scroll"><table id="contra"></table></div>
+<div id="contraRows" class="rows scroll"></div>
+
+<h2>6. 限制</h2>
+<ul class="sub">
+<li>原始資料沒有受試者識別碼，無法回查原始紀錄確認任何可疑值是否錯誤。</li>
+<li>抽血是否空腹、血壓量測次數、各欄量測方法：未驗證（定義檔未說明）。</li>
+<li>TenYearCHD 的追蹤是否完整、是否有失訪：未驗證。</li>
+<li>本報告只檢視資料，沒有清理、刪除或填補任何數值。</li>
+</ul>
+<div id="tip" role="tooltip"></div>
+
+<script>
+const P = __PAYLOAD__;
+const {meta:M, summary:S, data:D} = P;
+const $ = id => document.getElementById(id);
+const cols = S.map(r => r.col);
+const fmt = v => Number.isInteger(v) ? String(v) : v.toFixed(2);
+const el = (tag, text) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; return e; };
+function row(table, cells, tag = "td") {
+  const tr = el("tr"); cells.forEach(c => tr.append(el(tag, c))); table.append(tr); return tr;
+}
+
+$("meta").textContent = `報告版本 ${M.version}｜產生時間 ${M.generated}｜資料檔 data/framingham.csv（${M.bytes} bytes，${M.rows} 列 × ${M.cols} 欄）｜SHA-256 ${M.sha}｜欄位定義：${M.definition}`;
+$("k0").textContent = `TenYearCHD＝0（n＝${M.chd0}）`;
+$("k1").textContent = `TenYearCHD＝1（n＝${M.chd1}）`;
+
+// ---- 摘要表（可排序） ----
+const heads = [["col","欄位"],["n","有效筆數"],["miss","遺漏"],["missPct","遺漏%"],["mean","平均"],["sd","標準差"],["min","最小"],["q1","Q1"],["med","中位數"],["q3","Q3"],["max","最大"],["mean0","平均 (CHD=0)"],["mean1","平均 (CHD=1)"],["miss0","遺漏 (CHD=0)"],["miss1","遺漏 (CHD=1)"]];
+let sortKey = null, asc = true;
+function drawSummary() {
+  const t = $("summary"); t.textContent = "";
+  const tr = el("tr");
+  heads.forEach(([k, name]) => {
+    const th = el("th"), b = el("button", name + (sortKey === k ? (asc ? " ▲" : " ▼") : ""));
+    b.dataset.key = k;
+    b.onclick = () => { asc = sortKey === k ? !asc : true; sortKey = k; drawSummary(); };
+    th.append(b); tr.append(th);
+  });
+  t.append(tr);
+  const list = [...S];
+  if (sortKey) list.sort((a, b) => (a[sortKey] > b[sortKey] ? 1 : a[sortKey] < b[sortKey] ? -1 : 0) * (asc ? 1 : -1));
+  list.forEach(r => row(t, heads.map(([k]) => k === "col" ? r.col : fmt(r[k]))).title = r.label);
+}
+
+// ---- 圖形工具 ----
+const NS = "http://www.w3.org/2000/svg";
+function svgEl(tag, attrs, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function hover(target, text) {
+  target.addEventListener("pointermove", e => {
+    const t = $("tip"); t.textContent = text; t.style.display = "block";
+    t.style.left = Math.min(e.clientX + 12, innerWidth - t.offsetWidth - 8) + "px";
+    t.style.top = (e.clientY + 12) + "px";
+  });
+  target.addEventListener("pointerleave", () => $("tip").style.display = "none");
+}
+
+// ---- 遺漏值長條圖 ----
+function drawMissing() {
+  $("missText").textContent = `遺漏儲存格共 ${M.missCells} 個；至少一欄遺漏的資料列 ${M.anyMissRows} 筆；完全重複列 ${M.duplicates} 筆；負值 ${M.negatives} 個。遺漏值的表示方式與次數：${Object.entries(M.tokens).map(([k, v]) => `「${k || "空白"}」${v}`).join("、")}。`;
+  const list = S.filter(r => r.miss).sort((a, b) => b.miss - a.miss);
+  const W = 1000, h = 24, max = list[0].miss;
+  const svg = svgEl("svg", {viewBox: `0 0 ${W} ${list.length * h}`, role: "img", "aria-label": "各欄遺漏筆數"});
+  list.forEach((r, i) => {
+    const y = i * h, w = r.miss / max * 720, text = `${r.miss} 筆（${r.missPct.toFixed(2)}%）`;
+    svg.append(svgEl("text", {x: 130, y: y + 16, "text-anchor": "end"}, r.col));
+    const bar = svgEl("rect", {x: 140, y: y + 4, width: Math.max(w, 2), height: 16, rx: 2, fill: "var(--s1)"});
+    hover(bar, `${r.col}\n${text}`); svg.append(bar);
+    svg.append(svgEl("text", {x: 148 + w, y: y + 16}, text));
+  });
+  $("missChart").append(svg);
+}
+
+// ---- 分組分布圖 ----
+function drawDist() {
+  const col = $("var").value, unit = $("unit").value;
+  const x = D[col], y = D.TenYearCHD;
+  const values = x.filter(v => v !== null);
+  const uniq = [...new Set(values)].sort((a, b) => a - b);
+  const discrete = uniq.length <= 6;
+  $("binBox").style.display = discrete ? "none" : "";
+  const nb = +$("bins").value; $("binN").textContent = nb;
+  const lo = uniq[0], hi = uniq[uniq.length - 1], step = (hi - lo) / nb;
+  const labels = discrete ? uniq.map(String)
+    : Array.from({length: nb}, (_, i) => `${(lo + i * step).toFixed(1)}–${(lo + (i + 1) * step).toFixed(1)}`);
+  const count = [labels.map(() => 0), labels.map(() => 0)], total = [0, 0];
+  x.forEach((v, i) => {
+    if (v === null) return;
+    const b = discrete ? uniq.indexOf(v) : Math.min(nb - 1, Math.floor((v - lo) / step));
+    count[y[i]][b]++; total[y[i]]++;
+  });
+  const val = (g, b) => unit === "pct" ? count[g][b] / total[g] * 100 : count[g][b];
+  const max = Math.max(...labels.map((_, b) => Math.max(val(0, b), val(1, b))));
+  const W = 1000, H = 340, L = 56, B = 34, T = 10, pw = W - L - 8, ph = H - B - T, slot = pw / labels.length;
+  const svg = svgEl("svg", {viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${col} 依 TenYearCHD 分組分布`});
+  for (let i = 0; i <= 4; i++) {
+    const yy = T + ph - ph * i / 4, v = max * i / 4;
+    svg.append(svgEl("line", {x1: L, x2: W - 8, y1: yy, y2: yy, stroke: "var(--line)"}));
+    svg.append(svgEl("text", {x: L - 6, y: yy + 4, "text-anchor": "end"}, unit === "pct" ? v.toFixed(1) + "%" : Math.round(v)));
+  }
+  const bw = Math.min(40, (slot - 6) / 2);
+  labels.forEach((name, b) => {
+    const cx = L + slot * (b + 0.5);
+    [0, 1].forEach(g => {
+      const h = val(g, b) / max * ph;
+      svg.append(svgEl("rect", {x: cx + (g ? 1 : -bw - 1), y: T + ph - h, width: bw, height: h, fill: `var(--s${g + 1})`}));
+    });
+    const hit = svgEl("rect", {x: L + slot * b, y: T, width: slot, height: ph, fill: "transparent", "data-bin": b});
+    hover(hit, `${col}：${name}\nCHD=0：${count[0][b]} 筆（${(count[0][b] / total[0] * 100).toFixed(1)}%）\nCHD=1：${count[1][b]} 筆（${(count[1][b] / total[1] * 100).toFixed(1)}%）`);
+    svg.append(hit);
+    const every = Math.ceil(labels.length / 10);
+    if (b % every === 0) svg.append(svgEl("text", {x: cx, y: H - 14, "text-anchor": "middle"}, discrete ? name : (lo + b * step).toFixed(0)));
+  });
+  $("distChart").replaceChildren(svg);
+  const r = S.find(s => s.col === col);
+  $("distNote").textContent = `${r.label}。此圖有效筆數：CHD=0 為 ${total[0]}、CHD=1 為 ${total[1]}（遺漏 ${r.miss} 筆不列入）。`;
+  const t = $("distTable"); t.textContent = "";
+  row(t, ["區間或類別", "CHD=0 筆數", "CHD=0 %", "CHD=1 筆數", "CHD=1 %"], "th");
+  labels.forEach((name, b) => row(t, [name, count[0][b], (count[0][b] / total[0] * 100).toFixed(1), count[1][b], (count[1][b] / total[1] * 100).toFixed(1)]));
+}
+
+// ---- 資料列清單 ----
+function showRows(box, title, idx) {
+  box.textContent = "";
+  box.append(el("p", `${title}：共 ${idx.length} 筆` + (idx.length > 100 ? "（僅列出前 100 筆）" : "")));
+  if (!idx.length) return;
+  const t = el("table");
+  row(t, ["列號", ...cols], "th");
+  idx.slice(0, 100).forEach(i => row(t, [i + 1, ...cols.map(c => D[c][i] === null ? "NA" : D[c][i])]));
+  box.append(t);
+}
+
+// ---- 範圍檢查（門檻可調） ----
+function drawRange() {
+  const t = $("range"); t.textContent = "";
+  row(t, ["欄位", "下限", "上限", "低於下限", "高於上限", "合計", "資料最小", "資料最大"], "th");
+  Object.entries(P.ranges).forEach(([col, [lo, hi]]) => {
+    const r = S.find(s => s.col === col);
+    const tr = row(t, [col, "", "", "", "", "", fmt(r.min), fmt(r.max)]);
+    tr.className = "hit"; tr.dataset.col = col;
+    const inputs = [lo, hi].map((v, i) => {
+      const input = el("input"); input.type = "number"; input.value = v;
+      input.setAttribute("aria-label", `${col} ${i ? "上限" : "下限"}`);
+      input.onclick = e => e.stopPropagation();
+      input.oninput = () => update();
+      tr.children[i + 1].append(input); return input;
+    });
+    let idx = [];
+    function update() {
+      const a = inputs[0].value === "" ? -Infinity : +inputs[0].value;
+      const b = inputs[1].value === "" ? Infinity : +inputs[1].value;
+      const low = [], high = [];
+      D[col].forEach((v, i) => { if (v === null) return; if (v < a) low.push(i); else if (v > b) high.push(i); });
+      idx = [...low, ...high];
+      tr.children[3].textContent = low.length; tr.children[4].textContent = high.length; tr.children[5].textContent = idx.length;
+    }
+    update();
+    tr.onclick = () => showRows($("rangeRows"), `${col} 超出範圍`, idx);
+  });
+}
+$("reset").onclick = () => { drawRange(); $("rangeRows").textContent = ""; };
+
+// ---- 矛盾檢查 ----
+function drawContra() {
+  const t = $("contra");
+  row(t, ["檢查項目", "筆數", "性質"], "th");
+  P.contradictions.forEach(c => {
+    const tr = row(t, [c.name, c.count, c.kind]); tr.className = "hit"; tr.tabIndex = 0;
+    tr.onclick = () => showRows($("contraRows"), c.name, c.rows.map(r => r - 1));
+    tr.onkeydown = e => { if (e.key === "Enter") tr.onclick(); };
+  });
+}
+
+S.forEach(r => { const o = el("option", r.col); o.value = r.col; if (r.col !== "TenYearCHD") $("var").append(o); });
+$("var").value = "age";
+["var", "unit", "bins"].forEach(id => $(id).addEventListener("input", drawDist));
+drawSummary(); drawMissing(); drawDist(); drawRange(); drawContra();
+</script>
+</body>
+</html>

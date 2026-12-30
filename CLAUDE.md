@@ -5,7 +5,12 @@
 ## 專案概述
 
 期末考專案：使用 `data/framingham.csv` 逐題完成作業（第 0 題為專案準備）。
-目前沒有程式碼、建置流程或測試；後續新增時請更新本檔。
+各題程式放在 `scripts/`，報告放在 `reports/`；報告改版時另存新版號，不覆寫舊檔。
+
+```bash
+python scripts/q1_report.py                                          # 產生第 1 題報告
+node scripts/q1_browser_test.mjs <報告路徑> <截圖資料夾>              # 瀏覽器操作測試
+```
 
 ## 目錄結構
 
