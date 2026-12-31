@@ -121,10 +121,12 @@ autoresearch 會反覆依分數決定保留哪個版本。如果分數來自 tes
 - 6 張圖，每張都標明產生程式（檔名與行號，連到 GitHub）、怎麼看、結論。
 - 互動功能：圖 2 可換欄位、清理前後、縱軸與分箱數；圖 5 可拖動閾值，混淆矩陣、敏感度與特異度同步更新；各圖有滑鼠提示。
 - 數字由程式從資料與既有輸出檔計算，21 項與先前記錄比對相符；不重新訓練模型，也不重新評估 test set（圖 5 使用第 3 題存下的預測值）。
-- GitHub 連結指向 https://github.com/w127vs/framingham-exam 的 `main` 分支；目前尚未 push，連結在 push 之前無法開啟。
+- GitHub 連結指向 https://github.com/w127vs/framingham-exam 的 `main` 分支；已於第 5 題 push，連結可開啟。
 
 ## 第 5 題　上傳與版本管理
 
 - 專案說明：[README.md](README.md)（資料來源、主要結果、重跑指令、報告位置）。
-- GitHub repo（預定）：https://github.com/w127vs/framingham-exam ；GitHub Pages（預定）：https://w127vs.github.io/framingham-exam/ 。目前尚未 push，兩個網址都未驗證。
-- 版本管理：`main` 為主要分支，第 3 題在 `q3-autoresearch` 分支進行後合併回 `main`；各題以 tag `q0-專案準備` 至 `q4-報告` 標記。
+- GitHub repo：https://github.com/w127vs/framingham-exam
+- 報告網頁（GitHub Pages，`main` 分支根目錄）：https://w127vs.github.io/framingham-exam/ 。已確認線上內容與 `index.html` 相同。
+- 公開前檢查：沒有 `.env`、密碼或金鑰；commit 中的姓名與 email、`verify-output.txt` 中的本機帳號名稱，經決定保持原樣。
+- 版本管理：`main` 為主要分支，第 3 題在 `q3-autoresearch` 分支進行後合併回 `main`；各題以 tag `q0-專案準備` 至 `q5-發布` 標記；分支與 tag 皆已推上 GitHub。
