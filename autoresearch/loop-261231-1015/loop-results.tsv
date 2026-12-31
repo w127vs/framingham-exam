@@ -1,0 +1,7 @@
+# metric_direction: higher_is_better
+iteration	timestamp	commit	metric	delta	guard	guard-metric	status	description
+0	2026-12-31T10:15:10+0800	d402aba	0.736001	0.0	pass	-	baseline	initial state
+1	2026-12-31T10:15:22+0800	79b82f4	0.734176	-0.001825	pass	-	discard	衍生特徵（脈壓、age 交互作用）與偏態欄位取 log
+2	2026-12-31T10:15:31+0800	94f67b5	0.734923	-0.001078	pass	-	discard	logistic regression 加強 L2 正則化（C=0.03）
+3	2026-12-31T10:15:40+0800	d4c38c8	0.728733	-0.007268	pass	-	discard	連續欄位加 spline（4 個分位數節點、三次）
+4	2026-12-31T10:16:04+0800	b583508	0.725058	-0.010943	pass	-	discard	隨機森林（600 棵、葉節點至少 30 筆）
