@@ -111,3 +111,14 @@ autoresearch 會反覆依分數決定保留哪個版本。如果分數來自 tes
 - **未完成**：第 2 題的 glucose 敏感度分析（保留 13 筆 <50 原值並比較結果）這次沒有做。
 - 第 1、2 題的資料檢視與清理規則是看過全部資料（含之後的 test set）後決定的；清理沒有用結果變項擬合任何參數，但影響大小未驗證。
 - 只有內部切分的驗證，沒有外部資料；模型校準（calibration）未評估。
+
+## 第 4 題　最終互動網頁報告
+
+**繳交檔案**：[index.html](index.html)（版本副本：[reports/q4_最終報告_v1.html](reports/q4_最終報告_v1.html)）
+
+- 產生程式：[scripts/q4_report.py](scripts/q4_report.py)、版面與繪圖 [scripts/q4_template.html](scripts/q4_template.html)；瀏覽器測試 [scripts/q4_browser_test.mjs](scripts/q4_browser_test.mjs)。
+- 順序：資料檢視 → 清理前後比較 → autoresearch 各輪結果 → 最終 test 結果 → 限制。
+- 6 張圖，每張都標明產生程式（檔名與行號，連到 GitHub）、怎麼看、結論。
+- 互動功能：圖 2 可換欄位、清理前後、縱軸與分箱數；圖 5 可拖動閾值，混淆矩陣、敏感度與特異度同步更新；各圖有滑鼠提示。
+- 數字由程式從資料與既有輸出檔計算，21 項與先前記錄比對相符；不重新訓練模型，也不重新評估 test set（圖 5 使用第 3 題存下的預測值）。
+- GitHub 連結指向 https://github.com/w127vs/framingham-exam 的 `main` 分支；目前尚未 push，連結在 push 之前無法開啟。

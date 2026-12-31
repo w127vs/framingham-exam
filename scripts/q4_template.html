@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Framingham 十年冠心病風險預測：最終報告</title>
+<style>
+:root { color-scheme: light; --bg:#f7f7f5; --surface:#ffffff; --ink:#191919; --ink2:#666666; --grid:#e4e4e0;
+  --s1:#257de0; --s2:#f47230; --s3:#00b894; --band:#ececea; }
+@media (prefers-color-scheme: dark) {
+  :root { color-scheme: dark; --bg:#111111; --surface:#191919; --ink:#efefef; --ink2:#9c9c9c; --grid:#333333;
+    --s1:#338ced; --s2:#e76624; --s3:#00a888; --band:#2a2a2a; }
+}
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.7 system-ui, "Microsoft JhengHei", sans-serif; }
+main { max-width:860px; margin:0 auto; padding:24px 16px 80px; }
+h1 { font-size:26px; line-height:1.3; } h2 { margin-top:48px; border-bottom:2px solid var(--grid); padding-bottom:4px; }
+h3 { margin:0 0 8px; font-size:17px; }
+a { color:var(--s1); }
+nav a { margin-right:16px; }
+.card { background:var(--surface); border:1px solid var(--grid); border-radius:10px; padding:16px; margin:20px 0; }
+svg { width:100%; min-width:600px; height:auto; display:block; }
+#decisions th:nth-child(2), #decisions td:nth-child(2) { text-align:left; }
+#decisions th:last-child { text-align:left; }
+svg text { fill:var(--ink2); font-size:12px; } svg text.v { fill:var(--ink); }
+.note { font-size:14px; margin:10px 0 0; } .note b { display:inline-block; min-width:5.5em; }
+.src { font-size:13px; color:var(--ink2); overflow-wrap:anywhere; }
+table { border-collapse:collapse; width:100%; font-size:14px; }
+th, td { border-bottom:1px solid var(--grid); padding:5px 8px; text-align:right; }
+th:first-child, td:first-child, td.l, th.l { text-align:left; }
+.scroll { overflow-x:auto; }
+.controls { display:flex; flex-wrap:wrap; gap:16px; margin-bottom:8px; font-size:14px; }
+.controls input[type=range] { vertical-align:middle; }
+.legend { font-size:13px; margin-bottom:4px; } .legend span { margin-right:16px; }
+.legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; }
+.tiles { display:flex; flex-wrap:wrap; gap:12px; } .tile { flex:1 1 150px; background:var(--surface); border:1px solid var(--grid); border-radius:10px; padding:12px; }
+.tile strong { display:block; font-size:24px; }
+#tip { position:fixed; display:none; pointer-events:none; background:var(--ink); color:var(--surface); padding:6px 10px; border-radius:6px; font-size:13px; white-space:pre; z-index:9; }
+</style>
+</head>
+<body>
+<main>
+<h1>Framingham 十年冠心病（TenYearCHD）風險預測：最終報告</h1>
+<nav><a href="#s1">1 資料檢視</a><a href="#s2">2 清理前後比較</a><a href="#s3">3 autoresearch</a><a href="#s4">4 test 結果</a><a href="#s5">限制</a></nav>
+<div class="tiles" id="tiles"></div>
+
+<h2 id="s1">1　資料檢視</h2>
+<div class="card" id="F1"></div>
+<div class="card" id="F2">
+  <div class="controls">
+    <label>欄位 <select id="col"></select></label>
+    <label>資料 <select id="stage"><option value="raw">清理前</option><option value="clean">清理後</option></select></label>
+    <label>縱軸 <select id="unit"><option value="pct">組內百分比</option><option value="n">筆數</option></select></label>
+    <label>分箱數 <input type="range" id="bins" min="5" max="60" value="30"> <output id="binsOut"></output></label>
+  </div>
+</div>
+
+<h2 id="s2">2　清理前後比較</h2>
+<p>只有 <code>glucose</code> &lt; 50 改為缺值，其餘可疑值保留；不刪列、不補值。<span id="cleanLink"></span></p>
+<div class="card scroll"><table id="cleanTable"></table></div>
+<div class="card" id="F3"></div>
+<div class="card scroll"><h3>各可疑情況的決定</h3><table id="decisions"></table>
+<p class="note">同一列可能同時符合多項，筆數不可直接相加。臨床理由未查文獻確認。</p></div>
+
+<h2 id="s3">3　模型與 autoresearch 各輪結果</h2>
+<p>依 <code>TenYearCHD</code> 分層、<code>random_state</code>=42 切出 20% test set。autoresearch 期間只用訓練資料做 5-fold 交叉驗證，只修改 <code>model.py</code>；CV AUC 至少增加 0.005 才保留。基準模型的補值與標準化都放在 pipeline 內。<span id="modelLink"></span></p>
+<div class="card scroll"><table id="splitTable"></table></div>
+<div class="card" id="F4"></div>
+<div class="card scroll"><table id="roundTable"></table></div>
+
+<h2 id="s4">4　最終 test 結果</h2>
+<p>最終模型以全部訓練資料訓練，test set 只評估一次。信賴區間為 percentile bootstrap（2000 次，<code>random_state</code>=42）。主要閾值在看 test 結果前決定：訓練資料 out-of-fold 預測值的 Youden's J 最大處。</p>
+<div class="card scroll"><table id="testTable"></table></div>
+<div class="card" id="F5">
+  <div class="controls">
+    <label>閾值 <input type="range" id="thr" min="0.01" max="0.70" step="0.001"> <output id="thrOut"></output></label>
+    <button id="thrMain">事先決定的閾值</button><button id="thrHalf">0.5</button>
+  </div>
+</div>
+<div class="card" id="F6"></div>
+
+<h2 id="s5">限制</h2>
+<ul>
+<li>第 2 題的 glucose 敏感度分析（保留 &lt; 50 原值並比較）未完成。</li>
+<li>資料檢視與清理規則是看過全部資料（含之後的 test set）後決定的；清理沒有用結果變項擬合參數，影響大小未驗證。</li>
+<li>只有內部切分驗證，沒有外部資料；模型校準未評估。</li>
+<li>每種改進做法只試了一組設定，不代表沒有更好的模型。</li>
+<li>可疑值無法回查原始紀錄；定義檔未說明是否空腹抽血。</li>
+</ul>
+</main>
+<div id="tip"></div>
+<script>
+const D = /*__DATA__*/null;
+const $ = s => document.querySelector(s);
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs = {}, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function hover(node, text) {
+  node.addEventListener("pointermove", ev => {
+    const t = $("#tip"); t.textContent = text; t.style.display = "block";
+    t.style.left = Math.min(ev.clientX + 12, innerWidth - t.offsetWidth - 8) + "px";
+    t.style.top = (ev.clientY + 12) + "px";
+  });
+  node.addEventListener("pointerleave", () => $("#tip").style.display = "none");
+}
+const line = (s, x1, y1, x2, y2, extra = {}) => el("line", { x1, y1, x2, y2, stroke: "var(--grid)", ...extra }, s);
+const text = (s, x, y, t, anchor = "middle", cls = "") => el("text", { x, y, "text-anchor": anchor, class: cls }, s, t);
+const a = l => `<a href="${l.url}" target="_blank" rel="noopener">${l.text}</a>`;
+const table = (id, head, rows) => $(id).innerHTML =
+  "<tr>" + head.map(h => `<th>${h}</th>`).join("") + "</tr>" +
+  rows.map(r => "<tr>" + r.map(c => `<td>${c}</td>`).join("") + "</tr>").join("");
+
+// 每張圖的標題、圖例、來源、看法與結論
+function frame(id, height, legend = []) {
+  const box = $("#" + id), f = D.figures[id];
+  box.insertAdjacentHTML("afterbegin", `<h3>${f.title}</h3>`);
+  if (legend.length) box.insertAdjacentHTML("beforeend", `<div class="legend">${legend.map(([c, t]) => `<span><i style="background:var(${c})"></i>${t}</span>`).join("")}</div>`);
+  box.insertAdjacentHTML("beforeend", `<div class="scroll plot"></div>`);
+  const svg = el("svg", { viewBox: `0 0 760 ${height}`, role: "img", "aria-label": f.title }, box.lastElementChild);
+  box.insertAdjacentHTML("beforeend",
+    `<div class="extra"></div><p class="note"><b>怎麼看</b>${f.how}</p><p class="note conclusion"><b>結論</b>${f.conclusion}</p>` +
+    `<p class="src">產生程式：${f.sources.map(([k, l]) => `${k} ${a(l)}`).join("；")}</p>`);
+  return svg;
+}
+// 捲動時收起提示框
+addEventListener("scroll", () => $("#tip").style.display = "none", true);
+// 長條：頂端圓角、底部貼齊基線
+function bar(s, x, y, w, h, color) {
+  const r = Math.min(4, w / 2, h);
+  return el("path", { d: `M${x},${y + h}v${r - h}q0,${-r} ${r},${-r}h${w - 2 * r}q${r},0 ${r},${r}v${h - r}z`, fill: `var(${color})` }, s);
+}
+function yAxis(s, max, x0, x1, y0, y1, fmt) {
+  for (let i = 0; i <= 4; i++) {
+    const v = max * i / 4, y = y0 - (y0 - y1) * i / 4;
+    line(s, x0, y, x1, y); text(s, x0 - 6, y + 4, fmt(v), "end");
+  }
+}
+
+$("#tiles").innerHTML = [["受試者", D.n], ["十年內 CHD", `${D.events}（${(D.events / D.n * 100).toFixed(2)}%）`],
+  ["基準 CV AUC", D.rounds[0].mean.toFixed(3)], ["test AUC", D.test.auc.toFixed(3)]]
+  .map(([k, v]) => `<div class="tile">${k}<strong>${v}</strong></div>`).join("");
+
+// <繪圖:F1>
+(() => {
+  const s = frame("F1", D.missing.length * 30 + 10), max = D.missing[0].n;
+  D.missing.forEach((m, i) => {
+    const y = i * 30 + 6, w = m.n / max * 500;
+    text(s, 112, y + 14, m.name, "end", "v");
+    const b = el("path", { d: `M120,${y}h${Math.max(w - 4, 0)}q4,0 4,4v12q0,4 -4,4h${-Math.max(w - 4, 0)}z`, fill: "var(--s1)" }, s);
+    hover(b, `${m.name}\n遺漏 ${m.n} 筆（${m.pct.toFixed(2)}%）`);
+    text(s, 128 + w, y + 14, `${m.n}（${m.pct.toFixed(2)}%）`, "start");
+  });
+})();
+// </繪圖:F1>
+
+// <繪圖:F2>
+(() => {
+  const s = frame("F2", 320, [["--s1", "未發生 CHD"], ["--s2", "發生 CHD"]]);
+  const col = $("#col");
+  Object.keys(D.dist.raw).filter(c => c !== "TenYearCHD").forEach(c => col.add(new Option(c, c)));
+  col.value = "glucose";
+  function render() {
+    const vals = D.dist[$("#stage").value][col.value], discrete = vals.length <= 5;
+    const lo = vals[0][0], hi = vals[vals.length - 1][0];
+    const n = discrete ? vals.length : +$("#bins").value, w = discrete ? 1 : (hi - lo) / n;
+    const bins = Array.from({ length: n }, (_, i) => ({ n: [0, 0], label: discrete ? String(vals[i][0]) : `${(lo + i * w).toFixed(1)}–${(lo + (i + 1) * w).toFixed(1)}` }));
+    vals.forEach(([v, c0, c1], k) => { const i = discrete ? k : Math.min(n - 1, Math.floor((v - lo) / w)); bins[i].n[0] += c0; bins[i].n[1] += c1; });
+    const total = [0, 1].map(g => bins.reduce((t, b) => t + b.n[g], 0));
+    const pct = $("#unit").value === "pct", val = (b, g) => pct ? b.n[g] / total[g] * 100 : b.n[g];
+    const max = Math.max(...bins.flatMap(b => [val(b, 0), val(b, 1)])) || 1;
+    $("#binsOut").textContent = discrete ? "（類別欄位不分箱）" : n;
+    $("#bins").disabled = discrete;
+    s.textContent = "";
+    yAxis(s, max, 50, 750, 280, 14, v => pct ? v.toFixed(1) + "%" : Math.round(v));
+    const slot = 700 / n, bw = Math.max((slot - 4) / 2, 1.5);
+    bins.forEach((b, i) => {
+      const x = 50 + i * slot;
+      [0, 1].forEach(g => { const h = val(b, g) / max * 266; if (h > 0) bar(s, x + 1 + g * (bw + 2), 280 - h, bw, h, g ? "--s2" : "--s1"); });
+      const hit = el("rect", { x, y: 14, width: slot, height: 266, fill: "transparent", "data-bin": i, "data-n": b.n[0] + b.n[1] }, s);
+      hover(hit, `${col.value}：${b.label}\n未發生 ${b.n[0]} 筆（${(b.n[0] / total[0] * 100).toFixed(1)}%）\n發生 ${b.n[1]} 筆（${(b.n[1] / total[1] * 100).toFixed(1)}%）`);
+      if (discrete) text(s, x + slot / 2, 298, b.label);
+    });
+    if (!discrete) for (let i = 0; i <= 5; i++) text(s, 50 + 140 * i, 298, (lo + (hi - lo) * i / 5).toFixed(0));
+    text(s, 400, 316, `${col.value}（有效 ${total[0] + total[1]} 筆）`);
+  }
+  ["#col", "#stage", "#unit", "#bins"].forEach(q => $(q).addEventListener("input", render));
+  render();
+})();
+// </繪圖:F2>
+
+// <繪圖:F3>
+(() => {
+  const h = D.cleaning.hist, s = frame("F3", 300, [["--s1", "清理前"], ["--s3", "清理後"]]);
+  const max = Math.max(...h.map(b => b.before)), slot = 700 / h.length;
+  yAxis(s, max, 50, 750, 260, 14, v => Math.round(v));
+  h.forEach((b, i) => {
+    const x = 50 + i * slot;
+    [[b.before, "--s1"], [b.after, "--s3"]].forEach(([v, c], g) => { if (v > 0) bar(s, x + 1 + g * (slot / 2 - 1), 260 - v / max * 246, slot / 2 - 2, v / max * 246, c); });
+    hover(el("rect", { x, y: 14, width: slot, height: 246, fill: "transparent" }, s), `glucose ${b.left}–${b.left + 1}\n清理前 ${b.before} 筆\n清理後 ${b.after} 筆`);
+  });
+  for (let v = 40; v <= 100; v += 10) text(s, 50 + (v - 40) / 60 * 700, 278, v);
+  const x50 = 50 + 10 / 60 * 700;
+  line(s, x50, 14, x50, 260, { stroke: "var(--ink2)", "stroke-dasharray": "4 4" });
+  text(s, x50 + 5, 24, "50", "start", "v");
+  text(s, 400, 296, "glucose（mg/dL）");
+})();
+// </繪圖:F3>
+
+// <繪圖:F4>
+(() => {
+  const r = D.rounds, s = frame("F4", r.length * 52 + 40), base = r[0];
+  const all = r.flatMap(d => d.folds), lo = Math.floor(Math.min(...all) * 200) / 200, hi = Math.ceil(Math.max(...all) * 200) / 200;
+  const x = v => 150 + (v - lo) / (hi - lo) * 500, bottom = r.length * 52 + 8;
+  el("rect", { x: x(base.mean - base.sd), y: 4, width: x(base.mean + base.sd) - x(base.mean - base.sd), height: bottom - 4, fill: "var(--band)" }, s);
+  for (let v = lo; v <= hi + 1e-9; v += 0.005) { line(s, x(v), 4, x(v), bottom); text(s, x(v), bottom + 16, v.toFixed(3)); }
+  line(s, x(base.mean), 4, x(base.mean), bottom, { stroke: "var(--ink2)", "stroke-dasharray": "4 4" });
+  r.forEach((d, i) => {
+    const y = i * 52 + 30;
+    text(s, 138, y + 4, i ? `迭代 ${d.i}` : "基準", "end", "v");
+    d.folds.forEach((f, k) => hover(el("circle", { cx: x(f), cy: y + (k - 2) * 4, r: 3, fill: "var(--ink2)" }, s), `第 ${k + 1} 折：${f.toFixed(6)}`));
+    const dot = el("circle", { cx: x(d.mean), cy: y, r: 8, fill: "var(--s1)", stroke: "var(--surface)", "stroke-width": 2, "data-mean": d.mean }, s);
+    hover(dot, `${d.desc}\nCV AUC ${d.mean.toFixed(6)}\n標準差 ${d.sd.toFixed(6)}`);
+    text(s, 750, y + 4, d.mean.toFixed(4), "end", "v");
+  });
+})();
+// </繪圖:F4>
+
+// <繪圖:F5>
+(() => {
+  const s = frame("F5", 360), T = D.test, pts = [...T.points].sort((p, q) => q[0] - p[0]);
+  const P = T.events, N = T.n - P, x = v => 230 + v * 320, y = v => 330 - v * 320;
+  for (let i = 0; i <= 4; i++) {
+    const v = i / 4;
+    line(s, x(0), y(v), x(1), y(v)); line(s, x(v), y(0), x(v), y(1));
+    text(s, x(0) - 6, y(v) + 4, v.toFixed(2), "end"); text(s, x(v), y(0) + 16, v.toFixed(2));
+  }
+  text(s, x(0.5), 358, "1 − 特異度（偽陽性率）"); text(s, 150, y(0.5), "敏感度", "end");
+  line(s, x(0), y(0), x(1), y(1), { stroke: "var(--ink2)", "stroke-dasharray": "4 4" });
+  let tp = 0, fp = 0, d = `M${x(0)},${y(0)}`;
+  pts.forEach(([p, c], i) => { c ? tp++ : fp++; if (i === pts.length - 1 || pts[i + 1][0] !== p) d += `L${x(fp / N)},${y(tp / P)}`; });
+  el("path", { d, fill: "none", stroke: "var(--s1)", "stroke-width": 2 }, s);
+  text(s, x(0.98), y(0.06), `AUC ${T.auc.toFixed(3)}`, "end", "v");
+  const dot = el("circle", { r: 7, fill: "var(--s2)", stroke: "var(--surface)", "stroke-width": 2 }, s);
+  let tipText = "";
+  dot.addEventListener("pointermove", ev => { const t = $("#tip"); t.textContent = tipText; t.style.display = "block"; t.style.left = ev.clientX + 12 + "px"; t.style.top = ev.clientY + 12 + "px"; });
+  dot.addEventListener("pointerleave", () => $("#tip").style.display = "none");
+  function render() {
+    const t = +$("#thr").value;
+    let a = 0, b = 0;
+    T.points.forEach(([p, c]) => { if (p >= t) c ? a++ : b++; });
+    const sens = a / P, spec = (N - b) / N;
+    dot.setAttribute("cx", x(1 - spec)); dot.setAttribute("cy", y(sens));
+    tipText = `閾值 ${t.toFixed(3)}\n敏感度 ${sens.toFixed(3)}\n特異度 ${spec.toFixed(3)}`;
+    $("#thrOut").textContent = t.toFixed(3);
+    $("#F5 .extra").innerHTML = `<div class="scroll"><table id="cm"><tr><th>閾值 ${t.toFixed(3)}</th><th>判定為高風險</th><th>判定為低風險</th><th>比例</th></tr>` +
+      `<tr><td>實際發生 CHD（${P}）</td><td>TP ${a}</td><td>FN ${P - a}</td><td>敏感度 ${sens.toFixed(3)}</td></tr>` +
+      `<tr><td>實際未發生（${N}）</td><td>FP ${b}</td><td>TN ${N - b}</td><td>特異度 ${spec.toFixed(3)}</td></tr></table></div>`;
+  }
+  // 滑桿刻度為 0.001；兩個按鈕用報告中的精確閾值
+  function set(t) { $("#thr").step = "any"; $("#thr").value = t; render(); $("#thr").step = "0.001"; }
+  $("#thr").addEventListener("input", render);
+  $("#thrMain").onclick = () => set(T.thresholds[0].t);
+  $("#thrHalf").onclick = () => set(T.thresholds[1].t);
+  $("#thr").step = "any"; $("#thr").value = T.thresholds[0].t; render();
+})();
+// </繪圖:F5>
+
+// <繪圖:F6>
+(() => {
+  const s = frame("F6", 140), b = D.rounds[0], T = D.test, x = v => 150 + (v - 0.64) / 0.14 * 500;
+  for (let i = 0; i <= 7; i++) { const v = 0.64 + i * 0.02; line(s, x(v), 10, x(v), 108); text(s, x(v), 126, v.toFixed(2)); }
+  [["CV（訓練資料）", b.mean, b.mean - b.sd, b.mean + b.sd, "平均 ± 1 SD"], ["test set", T.auc, T.ci[0], T.ci[1], "95% CI"]].forEach(([name, v, l, h, kind], i) => {
+    const y = 34 + i * 48;
+    text(s, 138, y + 4, name, "end", "v");
+    line(s, x(l), y, x(h), y, { stroke: "var(--s1)", "stroke-width": 2 });
+    const c = el("circle", { cx: x(v), cy: y, r: 8, fill: "var(--s1)", stroke: "var(--surface)", "stroke-width": 2 }, s);
+    hover(c, `${name}\nAUC ${v.toFixed(6)}\n${kind}：${l.toFixed(3)}–${h.toFixed(3)}`);
+    text(s, 750, y + 4, v.toFixed(3), "end", "v");
+  });
+})();
+// </繪圖:F6>
+
+// 表格
+const C = D.cleaning, T = D.test;
+table("#cleanTable", ["項目", "清理前", "清理後"], C.rows);
+table("#decisions", ["編號", "可疑情況", "筆數", "決定", "理由"], C.decisions.map(r => [r[0], r[1], r[2], r[3], `<div style="text-align:left">${r[4]}</div>`]));
+table("#splitTable", ["資料", "筆數", "CHD=1", "比例"], D.split.map(r => [r[0], r[1], r[2], r[3].toFixed(2) + "%"]));
+table("#roundTable", ["版本", "CV AUC", "標準差", "與基準差", "決定"], D.rounds.map(r =>
+  [`${r.i ? "迭代 " + r.i + "：" : ""}${r.desc}`, r.mean.toFixed(6), r.sd.toFixed(6), r.i ? r.delta.toFixed(6) : "—", r.status === "discard" ? "撤回" : r.status === "keep" ? "保留" : "基準"]));
+const ci = c => `${c[0].toFixed(3)}–${c[1].toFixed(3)}`;
+table("#testTable", ["閾值", "敏感度（95% CI）", "特異度（95% CI）", "TP / FN / TN / FP"], T.thresholds.map(t =>
+  [`${t.t.toFixed(3)}（${t.t === 0.5 ? "對照" : "主要"}）`, `${t.sens.toFixed(3)}（${ci(t.sensCI)}）`, `${t.spec.toFixed(3)}（${ci(t.specCI)}）`, t.counts.join(" / ")]));
+$("#testTable").insertAdjacentHTML("beforebegin", `<p><b>test AUC ${T.auc.toFixed(3)}（95% CI ${ci(T.ci)}）</b>；${T.n} 筆，CHD=1 ${T.events} 筆。</p>`);
+$("#cleanLink").innerHTML = `清理程式：${a(D.links["清理程式"])}。`;
+$("#modelLink").innerHTML = ` 切分：${a(D.links["切分程式"])}；模型：${a(D.links["模型"])}。`;
+</script>
+</body>
+</html>
