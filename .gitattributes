@@ -1,2 +1,5 @@
 # 原始資料不做任何換行字元轉換
 data/framingham.csv -text
+
+# 清理後資料固定換行字元，避免 checkout 後雜湊改變
+QC/*.csv -text
