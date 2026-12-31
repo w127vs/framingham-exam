@@ -55,3 +55,26 @@ glucose 低於 50 有 13 筆，臨床上這種程度通常會出現低血糖症�
 | 完整列數 | 3658 | 3646 |
 | 遺漏儲存格 | 645 | 658 |
 | `glucose` 遺漏筆數 | 388 | 401 |
+
+## 第 3 題　用 autoresearch 改進預測模型
+
+### 設定
+
+- 訓練資料 3392 筆（CHD=1 515 筆），test set 848 筆（CHD=1 129 筆），依 `TenYearCHD` 分層、`random_state`=42。
+- 評估：[scripts/evaluate.py](scripts/evaluate.py)，只用訓練資料做分層 5-fold 交叉驗證，指標為 AUC。
+- autoresearch 只修改 [scripts/model.py](scripts/model.py)；4 次迭代，CV AUC 至少增加 0.005 才保留，不啟用 fork-and-flush。
+
+### 結果
+
+基準模型（logistic regression，補值放在 pipeline 內）的 CV AUC 為 0.736001 ± 0.004972。
+
+| 迭代 | 嘗試內容 | CV AUC | 與基準差 | 決定 |
+|---|---|---|---|---|
+| 1 | 衍生特徵（脈壓、`age` 交互作用）與偏態欄位取 log | 0.734176 | -0.001825 | 撤回 |
+| 2 | 加強 L2 正則化（C=0.03） | 0.734923 | -0.001078 | 撤回 |
+| 3 | 連續欄位加 spline | 0.728733 | -0.007268 | 撤回 |
+| 4 | 隨機森林 | 0.725058 | -0.010943 | 撤回 |
+
+4 次都低於基準，最後的模型就是基準模型。這只代表這 4 種設定沒有改進，不代表沒有更好的模型。
+
+逐次紀錄：[autoresearch/loop-261231-1015/loop-results.tsv](autoresearch/loop-261231-1015/loop-results.tsv)。test set 尚未用於評估。

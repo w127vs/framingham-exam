@@ -1,0 +1,15 @@
+{
+  "version": "2.1.0",
+  "source": "loop",
+  "timestamp": "2026-12-31T10:16:05+08:00",
+  "status": "BOUNDED",
+  "results_tsv": "autoresearch/loop-261231-1015/loop-results.tsv",
+  "findings": ["4 次迭代的 CV AUC 都低於基準 0.736001，模型維持基準版本"],
+  "config": {
+    "goal": "以 TenYearCHD 為結果，改進基準模型的 CV AUC",
+    "scope": "scripts/model.py",
+    "metric": "5-fold CV AUC（保留門檻：至少 +0.005）",
+    "direction": "higher_is_better",
+    "verify": "python scripts/evaluate.py"
+  }
+}
