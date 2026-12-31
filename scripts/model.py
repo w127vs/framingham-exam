@@ -31,5 +31,5 @@ def build_model():
     ])
     return Pipeline([
         ("前處理", 前處理),
-        ("模型", LogisticRegression(C=0.03, max_iter=5000)),
+        ("模型", LogisticRegression(max_iter=5000)),
     ])
