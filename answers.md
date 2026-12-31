@@ -60,21 +60,54 @@ glucose 低於 50 有 13 筆，臨床上這種程度通常會出現低血糖症�
 
 ### 設定
 
-- 訓練資料 3392 筆（CHD=1 515 筆），test set 848 筆（CHD=1 129 筆），依 `TenYearCHD` 分層、`random_state`=42。
+- 資料：`QC/framingham_clean_v1.csv`。依 `TenYearCHD` 分層、`random_state`=42 切分：訓練資料 3392 筆（CHD=1 515 筆），test set 848 筆（CHD=1 129 筆）。
 - 評估：[scripts/evaluate.py](scripts/evaluate.py)，只用訓練資料做分層 5-fold 交叉驗證，指標為 AUC。
 - autoresearch 只修改 [scripts/model.py](scripts/model.py)；4 次迭代，CV AUC 至少增加 0.005 才保留，不啟用 fork-and-flush。
 
-### 結果
+### 基準與各輪結果
 
-基準模型（logistic regression，補值放在 pipeline 內）的 CV AUC 為 0.736001 ± 0.004972。
-
-| 迭代 | 嘗試內容 | CV AUC | 與基準差 | 決定 |
+| 迭代 | 模型或改動 | CV AUC | 與基準差 | 決定 |
 |---|---|---|---|---|
+| 0 | 基準：logistic regression | 0.736001（SD 0.004972） | — | 基準 |
 | 1 | 衍生特徵（脈壓、`age` 交互作用）與偏態欄位取 log | 0.734176 | -0.001825 | 撤回 |
 | 2 | 加強 L2 正則化（C=0.03） | 0.734923 | -0.001078 | 撤回 |
 | 3 | 連續欄位加 spline | 0.728733 | -0.007268 | 撤回 |
 | 4 | 隨機森林 | 0.725058 | -0.010943 | 撤回 |
 
-4 次都低於基準，最後的模型就是基準模型。這只代表這 4 種設定沒有改進，不代表沒有更好的模型。
+逐次紀錄：[autoresearch/loop-261231-1015/loop-results.tsv](autoresearch/loop-261231-1015/loop-results.tsv)。
 
-逐次紀錄：[autoresearch/loop-261231-1015/loop-results.tsv](autoresearch/loop-261231-1015/loop-results.tsv)。test set 尚未用於評估。
+### 為何最終選基準模型
+
+- 4 輪的 CV AUC 都沒有超過基準。
+- 迭代 1、2 與基準的差距小於一個標準差（0.0050），和基準難以區分，沒有理由換成改動後的版本。
+- 較有彈性的模型（迭代 3 spline、迭代 4 隨機森林）反而變差，差距超過一個標準差，可能是過度擬合（未比較訓練與驗證 AUC，未驗證）。
+- 基準模型最簡單，也最容易解釋。每種做法只試了一組設定，不代表沒有更好的模型。
+
+### Test set 結果
+
+以全部訓練資料訓練基準模型，對 test set 只評估一次（[scripts/q3_test_eval.py](scripts/q3_test_eval.py)，輸出見 [reports/q3_test_結果.txt](reports/q3_test_結果.txt)）。95% 信賴區間為 test set 的 percentile bootstrap（2000 次，`random_state`=42）。
+
+**test AUC：0.702（95% CI 0.653–0.749）**
+
+| 閾值 | 敏感度（95% CI） | 特異度（95% CI） | TP / FN / TN / FP |
+|---|---|---|---|
+| 0.151（主要） | 0.620（0.532–0.703） | 0.677（0.644–0.713） | 80 / 49 / 487 / 232 |
+| 0.5（對照） | 0.054（0.021–0.096） | 0.986（0.977–0.994） | 7 / 122 / 709 / 10 |
+
+主要閾值在看 test 結果前就定好規則：只用訓練資料的 5-fold out-of-fold 預測機率，取 Youden's J 最大處。CHD 只占約 15%，用 0.5 當閾值會漏掉大部分個案。
+
+test AUC 比 CV AUC（0.736）低約 0.034；CV AUC 落在 test AUC 的 95% CI 內。這個差距可能來自抽樣變異（test set 只有 129 個 CHD=1），原因未驗證。
+
+### 簡答
+
+**為什麼 autoresearch 期間不能用 test set？**
+autoresearch 會反覆依分數決定保留哪個版本。如果分數來自 test set，等於用 test set 挑模型，挑到的會是剛好適合那批資料的版本，test 分數會偏樂觀，也就不能再代表模型在沒看過的資料上的表現。所以挑模型只用訓練資料的交叉驗證，test set 留到定案後用一次。
+
+**為什麼缺值推估不能在切 train/test 之前做？**
+推估要從資料學參數（例如中位數、眾數或迴歸係數）。先對全部資料推估再切分，這些參數就含有 test set 的資訊，造成資料洩漏，評估結果可能偏樂觀。交叉驗證也一樣，所以補值放在 pipeline 內，每一折只用訓練折學習，test set 則套用訓練資料學到的值。
+
+### 限制
+
+- **未完成**：第 2 題的 glucose 敏感度分析（保留 13 筆 <50 原值並比較結果）這次沒有做。
+- 第 1、2 題的資料檢視與清理規則是看過全部資料（含之後的 test set）後決定的；清理沒有用結果變項擬合任何參數，但影響大小未驗證。
+- 只有內部切分的驗證，沒有外部資料；模型校準（calibration）未評估。
